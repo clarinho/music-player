@@ -1,0 +1,35 @@
+{
+ "_type": "playlist",
+ "id": "PLfixture000",
+ "title": "Fixture Mix",
+ "channel": "Fixture Channel",
+ "entries": [
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "aaaaaaaaaaa",
+   "url": "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+   "title": "Low Tide",
+   "channel": "Polar",
+   "duration": 120
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "bbbbbbbbbbb",
+   "url": "https://www.youtube.com/watch?v=bbbbbbbbbbb",
+   "title": "[Private video]",
+   "channel": null,
+   "duration": null
+  },
+  {
+   "_type": "url",
+   "ie_key": "Youtube",
+   "id": "ccccccccccc",
+   "url": "https://www.youtube.com/watch?v=ccccccccccc",
+   "title": "Paper Planes",
+   "channel": "Kites",
+   "duration": 150
+  }
+ ]
+}

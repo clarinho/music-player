@@ -1,0 +1,44 @@
+{
+ "resultCount": 3,
+ "results": [
+  {
+   "wrapperType": "collection",
+   "collectionType": "Album",
+   "collectionId": 900000001,
+   "collectionName": "Harbour Lights",
+   "artistName": "Polar",
+   "artworkUrl60": "https://is1.example/600x600bb/60x60bb.jpg",
+   "artworkUrl100": "https://is1.example/art/100x100bb.jpg",
+   "trackCount": 2,
+   "country": "USA"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 900000011,
+   "collectionId": 900000001,
+   "trackName": "Glass Harbour",
+   "artistName": "Polar",
+   "collectionName": "Harbour Lights",
+   "trackTimeMillis": 187000,
+   "trackNumber": 1,
+   "releaseDate": "2019-05-03T07:00:00Z",
+   "artworkUrl100": "https://is1.example/art/100x100bb.jpg",
+   "trackViewUrl": "https://music.apple.com/us/album/harbour-lights/900000001?i=900000011"
+  },
+  {
+   "wrapperType": "track",
+   "kind": "song",
+   "trackId": 900000012,
+   "collectionId": 900000001,
+   "trackName": "Quiet Room",
+   "artistName": "Polar",
+   "collectionName": "Harbour Lights",
+   "trackTimeMillis": 99000,
+   "trackNumber": 2,
+   "releaseDate": "2019-05-03T07:00:00Z",
+   "artworkUrl100": "https://is1.example/art/100x100bb.jpg",
+   "trackViewUrl": "https://music.apple.com/us/album/harbour-lights/900000001?i=900000012"
+  }
+ ]
+}
