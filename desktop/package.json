@@ -1,0 +1,32 @@
+{
+  "name": "localmusic-desktop",
+  "version": "0.2.0",
+  "updateRepository": "",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/desktop.mjs dev",
+    "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "desktop:build": "node scripts/desktop.mjs build --no-bundle",
+    "prepare:backend": "node scripts/backend.mjs",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@tauri-apps/api": "^2.10.1",
+    "@tauri-apps/plugin-dialog": "^2.6.0",
+    "lucide-svelte": "^0.577.0",
+    "svelte": "^5.60.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^25.5.0",
+    "svelte-check": "^4.4.5",
+    "typescript": "^6.0.2",
+    "vite": "^8.4.1"
+  }
+}
