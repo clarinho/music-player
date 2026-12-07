@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Particle Shapes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, a music player's night backdrop
+   IDEA particles on springs, held to a spinning shape, pushed by the pointer and the beat
+   PICTURE the full-screen particle shape
+   COLOUR black ground, white particles by default, user-picked colours or rainbow
+   TYPE Manrope
+   LAYOUT canvas full-bleed; one control card bottom-left, full width on phones with the shape raised above it */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#000;color:#f2f2f5;font:15px/1.5 Manrope,system-ui,sans-serif;overflow:hidden}
+[hidden]{display:none!important}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<style>
+.card{position:fixed;left:16px;bottom:16px;display:grid;gap:12px;padding:16px;width:min(380px,calc(100% - 32px));background:rgba(12,12,16,.74);border:1px solid rgba(255,255,255,.12);border-radius:14px;backdrop-filter:blur(8px)}
+.card h1{margin:0;font-size:17px;font-weight:600}
+.lbl{font-size:13px;color:#a6a6b4;margin:0 0 6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 13px;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#f2f2f5;font:600 14px Manrope,system-ui,sans-serif;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn[aria-pressed=true]{background:#f2f2f5;color:#0b0b10;border-color:#f2f2f5}
+.btn:focus-visible{outline:2px solid #9d8cff;outline-offset:2px}
+.swatches{display:flex;gap:10px;align-items:center}
+.swatches label{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#c6c6d2}
+input[type=color]{width:40px;height:32px;padding:0;border:1px solid rgba(255,255,255,.25);border-radius:7px;background:none;cursor:pointer}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;color:#c6c6d2}
+.check input{width:18px;height:18px;accent-color:#9d8cff}
+#file{position:absolute;width:1px;height:1px;opacity:0}
+#status{margin:0;font-size:13px;color:#8e8e9c}
+.rb{width:14px;height:14px;border-radius:50%;background:conic-gradient(#f44,#fb3,#4e6,#3cf,#86f,#f4c,#f44)}
+@media(max-width:600px){.card{left:12px;right:12px;bottom:12px;width:auto;gap:10px;padding:14px}}
+.tune{position:fixed;top:16px;right:16px;width:300px;max-height:calc(100% - 32px);overflow:auto;background:rgba(12,12,16,.74);border:1px solid rgba(255,255,255,.12);border-radius:14px;backdrop-filter:blur(8px)}
+.tune summary{cursor:pointer;padding:14px 16px;font-weight:600;font-size:15px;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.tune summary::after{content:'+';font-weight:400;color:#a6a6b4}
+.tune[open] summary::after{content:'\2013'}
+.tune summary:focus-visible{outline:2px solid #9d8cff;outline-offset:-2px;border-radius:14px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:0 16px 10px}
+.sl label{font-size:13px;color:#c6c6d2}
+.sl output{font-size:13px;color:#f2f2f5;font-variant-numeric:tabular-nums;text-align:right}
+.sl input{grid-column:1/-1;width:100%;height:24px;accent-color:#9d8cff;margin:0}
+.tacts{display:flex;gap:8px;padding:4px 16px 14px;flex-wrap:wrap}
+#presets .btn{min-height:36px;padding:0 11px;font-size:13px}
+.hint{margin:0;padding:0 16px 12px;font-size:12.5px;color:#8e8e9c}
+@media(max-width:600px){.tune{top:12px;right:12px;left:12px;width:auto;max-height:46%}}
+</style>
+<details class="tune" id="tune" open>
+  <summary>Music reaction</summary>
+  <div style="padding:0 16px 12px"><p class="lbl">Presets</p><div class="seg" id="presets"></div></div>
+  <p class="hint">Or fine-tune below. Changes apply live while a song plays.</p>
+  <div id="sliders"></div>
+  <div class="tacts">
+    <button class="btn" type="button" id="reset">Reset</button>
+    <button class="btn" type="button" id="copy">Copy settings</button>
+  </div>
+  <p class="hint" id="copyOut" hidden></p>
+</details>
+<section class="card">
+  <h1>Particle shapes</h1>
+  <div>
+    <p class="lbl">Shape</p>
+    <div class="seg" id="shapes">
+      <button class="btn" type="button" data-shape="sphere">Sphere</button>
+      <button class="btn" type="button" data-shape="torus">Torus</button>
+      <button class="btn" type="button" data-shape="vinyl">Vinyl</button>
+      <button class="btn" type="button" data-shape="note">Notes</button>
+      <button class="btn" type="button" data-shape="wave">Wave</button>
+    </div>
+  </div>
+  <div>
+    <p class="lbl">Colour</p>
+    <div class="seg" id="modes">
+      <button class="btn" type="button" data-mode="white">White</button>
+      <button class="btn" type="button" data-mode="solid">Solid</button>
+      <button class="btn" type="button" data-mode="gradient">Gradient</button>
+      <button class="btn" type="button" data-mode="rainbow"><span class="rb"></span>Rainbow</button>
+    </div>
+  </div>
+  <div class="swatches" id="swatches" hidden>
+    <label>Colour <input type="color" id="c1" value="#5ee0ff"></label>
+    <label id="c2wrap">to <input type="color" id="c2" value="#ff5fa2"></label>
+  </div>
+  <label class="check"><input type="checkbox" id="auto"> Change shape on big beats</label>
+  <div class="seg">
+    <label class="btn" for="file" tabindex="0" id="fileLabel">Test with a song</label>
+    <input type="file" id="file" accept="audio/*">
+    <button class="btn" type="button" id="pause" hidden>Pause</button>
+  </div>
+  <p id="status">Move your pointer through the particles. It only rotates until a song plays.</p>
+</section>
+<audio id="audio" loop></audio>
+
+<script src="particle-bg.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const bg = ParticleBackground.create($('bg'), { shape: 'sphere', colorMode: 'white' });
+  window.demoBg = bg;
+  const audio = $('audio'), status = $('status'), fileInput = $('file');
+  let wired = null, url = null;
+
+  const place = () => { const phone = innerWidth < 600; bg.setOption('centerY', phone ? 0.36 : 0.5); bg.setOption('centerX', 0.5); };
+  place(); addEventListener('resize', place);
+
+  const markShape = s => document.querySelectorAll('[data-shape]').forEach(b => b.setAttribute('aria-pressed', b.dataset.shape === s));
+  bg.onShapeChange = markShape; markShape(bg.shape);
+  $('shapes').addEventListener('click', e => { const b = e.target.closest('[data-shape]'); if (b) bg.setShape(b.dataset.shape); });
+
+  let mode = 'white';
+  const applyColors = () => {
+    bg.setColors({ mode, color: $('c1').value, color2: $('c2').value });
+    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+    $('swatches').hidden = !(mode === 'solid' || mode === 'gradient');
+    $('c2wrap').hidden = mode !== 'gradient';
+  };
+  $('modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { mode = b.dataset.mode; applyColors(); } });
+  $('c1').addEventListener('input', applyColors);
+  $('c2').addEventListener('input', applyColors);
+  applyColors();
+
+  $('auto').addEventListener('change', e => bg.setOption('autoShape', e.target.checked));
+  $('pause').addEventListener('click', () => { if (audio.paused) audio.play(); else audio.pause(); });
+  audio.addEventListener('play', () => { $('pause').textContent = 'Pause'; });
+  audio.addEventListener('pause', () => { $('pause').textContent = 'Play'; });
+
+  // tuning sliders, remembered in this browser
+  const T = ParticleBackground.tuning, store = 'particle-shapes-tuning';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(store) || '{}'); } catch (e) {}
+  const fmt = (k, v) => T[k].step >= 1 ? String(Math.round(v)) : Number(v).toFixed(2);
+  $('sliders').innerHTML = Object.keys(T).map(k => '<div class="sl"><label for="t-' + k + '">' + T[k].label + '</label><output id="o-' + k + '"></output>' +
+    '<input type="range" id="t-' + k + '" data-k="' + k + '" min="' + T[k].min + '" max="' + T[k].max + '" step="' + T[k].step + '"></div>').join('');
+  const setVal = (k, v, save) => {
+    bg.setOption(k, v); $('t-' + k).value = v; $('o-' + k).textContent = fmt(k, v);
+    if (save) { saved[k] = v; try { localStorage.setItem(store, JSON.stringify(saved)); } catch (e) {} }
+  };
+  Object.keys(T).forEach(k => setVal(k, k in saved ? saved[k] : T[k].value, false));
+  const P = ParticleBackground.presets;
+  const markPreset = name => document.querySelectorAll('[data-preset]').forEach(b => b.setAttribute('aria-pressed', b.dataset.preset === name));
+  $('presets').innerHTML = Object.keys(P).map(n => '<button class="btn" type="button" data-preset="' + n + '">' + n + '</button>').join('');
+  const applyPreset = name => {
+    saved = { _preset: name };
+    Object.keys(T).forEach(k => { const v = k in P[name] ? P[name][k] : T[k].value; setVal(k, v, false); saved[k] = v; });
+    try { localStorage.setItem(store, JSON.stringify(saved)); } catch (e) {}
+    markPreset(name);
+  };
+  $('presets').addEventListener('click', e => { const b = e.target.closest('[data-preset]'); if (b) applyPreset(b.dataset.preset); });
+  markPreset(saved._preset || (Object.keys(saved).length ? '' : 'Pulse'));
+  $('sliders').addEventListener('input', e => { const k = e.target.dataset.k; if (k) { setVal(k, parseFloat(e.target.value), true); saved._preset = ''; markPreset(''); } });
+  $('reset').addEventListener('click', () => applyPreset('Pulse'));
+  $('copy').addEventListener('click', async () => {
+    const opts = {}; Object.keys(T).forEach(k => opts[k] = bg.getOption(k));
+    const text = JSON.stringify(opts);
+    const out = $('copyOut'); out.hidden = false;
+    try { await navigator.clipboard.writeText(text); out.textContent = 'Copied. Pass it to create(canvas, {...}). ' + text; }
+    catch (e) { out.textContent = 'Copy this into create(canvas, {...}): ' + text; }
+  });
+  if (innerWidth < 600) $('tune').open = false;
+  $('fileLabel').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    try {
+      if (!wired) { wired = ParticleBackground.connectAudioElement(audio); bg.setAnalyser(wired.analyser); }
+      await wired.context.resume();
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(f);
+      audio.src = url;
+      await audio.play();
+      $('pause').hidden = false;
+      status.textContent = 'Playing ' + f.name;
+    } catch (err) {
+      status.textContent = 'Could not play that file. Try an MP3 or WAV.';
+    }
+  });
+}
+</script>
+</body>
+</html>
