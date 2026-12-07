@@ -164,7 +164,8 @@ private slots:
         Library library(dir.path()); Jobs jobs(library);
         auto finished = [&](const QJsonObject &job) -> QJsonObject {
             QJsonValue id = job["id"];
-            QTest::qWaitFor([&] { auto state = jobs.call("jobs.get",{{"id",id}}).toObject()["state"].toString(); return state == "completed" || state == "failed"; },10000);
+            if (!QTest::qWaitFor([&] { auto state = jobs.call("jobs.get",{{"id",id}}).toObject()["state"].toString(); return state == "completed" || state == "failed"; },10000))
+                qWarning("tools job did not finish within 10 s");   // the state checks that follow then fail with the details
             return jobs.call("jobs.get",{{"id",id}}).toObject();
         };
         auto check = finished(jobs.call("tools.check",{{"repository","someone/localmusic"}}).toObject());
