@@ -4,8 +4,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Network Sql Concurrent)
+# On Windows, MSYS2's pkg-config reports MSYS paths such as /ucrt64/include that
+# native CMake cannot resolve, so find mpv directly there instead.
 find_package(PkgConfig QUIET)
-if(PkgConfig_FOUND)
+if(PkgConfig_FOUND AND NOT WIN32)
   pkg_check_modules(MPV QUIET IMPORTED_TARGET mpv)
 endif()
 if(TARGET PkgConfig::MPV)
