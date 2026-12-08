@@ -1,7 +1,7 @@
 {
   "name": "localmusic-desktop",
   "version": "0.2.0",
-  "updateRepository": "",
+  "updateRepository": "clarinho/music-player",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "desktop:build": "node scripts/desktop.mjs build --no-bundle",
     "prepare:backend": "node scripts/backend.mjs",
-    "test": "playwright test"
+    "test": "playwright test",
+    "screenshots": "SCREENSHOTS=1 playwright test screenshots.spec.ts"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

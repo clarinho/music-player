@@ -110,6 +110,8 @@ export function testBridge(): Plugin {
     const fake = path.join(root, 'build/fake_downloader');
     const web = path.join(base, 'web');
     if (!env.LOCALMUSIC_YT_DLP && existsSync(fake)) fakeReleases(web, fake, env);
+    // `npm run screenshots` swaps the fake's placeholder search result for believable ones.
+    if (process.env.SCREENSHOTS) env.LOCALMUSIC_FAKE_SEARCH = path.join(root, 'tests/fixtures/screenshot-search.json');
     // Spotify embed pages come from the repo's fixtures: <endpoint>/playlist/<id>.
     mkdirSync(path.join(web, 'playlist'), { recursive: true });
     copyFileSync(path.join(root, 'tests/fixtures/spotify-playlist.html'), path.join(web, 'playlist/0123456789012345678901'));

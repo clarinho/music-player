@@ -18,6 +18,16 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (args.contains("--dump-single-json")) {
+        // Optional canned results ({"query words": [entries]}), used for the README screenshots.
+        QFile canned(qEnvironmentVariable("LOCALMUSIC_FAKE_SEARCH"));
+        if (!canned.fileName().isEmpty() && canned.open(QIODevice::ReadOnly)) {
+            auto results = QJsonDocument::fromJson(canned.readAll()).object();
+            for (auto it = results.begin(); it != results.end(); ++it)
+                if (args.last().contains(it.key(), Qt::CaseInsensitive)) {
+                    std::cout << QJsonDocument(QJsonObject{{"entries",it.value()}}).toJson(QJsonDocument::Compact).constData() << std::endl;
+                    return 0;
+                }
+        }
         std::cout << R"({"entries":[{"id":"abcdefghijk","title":"Candidate","uploader":"Fixture artist","duration":1}]})" << std::endl;
         return 0;
     }

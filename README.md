@@ -2,12 +2,23 @@
 
 A lightweight desktop music player for the music on your own computer. It plays your folders and builds playlists. It can also bring in songs, playlists and albums from YouTube, SoundCloud, Spotify and Apple Music links. A particle visualizer reacts to whatever is playing.
 
+![The library with a song playing and the visualizer behind it](docs/screenshots/library.png)
+
 - **Your library.** Point it at your music folders and browse by song, album and artist. You can like songs, make playlists, and edit track info without touching the files.
 - **Link imports.** Paste a link to a song, playlist or album. Every song shows up with a checkbox. Pick the ones you want and each one is saved as its own track.
 - **Spotify and Apple Music.** Their audio can't be downloaded, so each song is matched to a YouTube upload. You see the title, the uploader and the difference in length, and confirm the match before anything downloads.
 - **Visualizer.** A 3D particle field that pulses with the bass and the beat. It has presets and sliders; the *Debug* preset shows it off best.
 - **Stays current.** At launch it checks for new versions of the app and of yt-dlp, the downloader it relies on. It can update yt-dlp itself.
 - **Discord status.** Optionally shows what you're playing on your Discord profile.
+
+| | |
+|---|---|
+| ![Choosing songs from a Spotify playlist, each matched to a YouTube upload](docs/screenshots/playlist-import.png) | ![Comparing YouTube matches for a Spotify song before downloading](docs/screenshots/song-match.png) |
+| Pick songs from a playlist and check each match | Compare matches by uploader and length |
+| ![The full-window now playing view](docs/screenshots/now-playing.png) | ![Visualizer settings: shapes, colours, presets and sliders](docs/screenshots/visualizer.png) |
+| Now playing | Visualizer settings |
+
+<sub>Screenshots use the made-up songs from the test suite.</sub>
 
 > [!NOTE]
 > Only Linux has been tested. The Windows engine builds in CI, but the desktop app has not been tested end to end on Windows yet.
@@ -77,8 +88,8 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 **3. Get the code and build it.**
 
 ```sh
-git clone <repository URL> local-music
-cd local-music/desktop
+git clone https://github.com/clarinho/music-player.git
+cd music-player/desktop
 npm install
 npm run desktop:build
 ```
@@ -129,8 +140,8 @@ pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
 
 ```powershell
 $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"
-git clone <repository URL> local-music
-cd local-music\desktop
+git clone https://github.com/clarinho/music-player.git
+cd music-player\desktop
 npm install
 npm run desktop:build
 ```
@@ -193,7 +204,7 @@ If a download fails in a way that points to an outdated yt-dlp (for example *"Re
 The app compares its version with the latest GitHub release of the repository set in `desktop/package.json`:
 
 ```json
-"updateRepository": "your-name/local-music"
+"updateRepository": "clarinho/music-player"
 ```
 
 If this is left empty, the app skips its own update check; yt-dlp is still checked. Tag releases with the version number, such as `v0.3.0`; it is compared with `version` in the same file. Keep `version` the same in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
@@ -219,6 +230,16 @@ Discord can only show cover images that are on the public web. Imported tracks u
 
 **"Music engine unavailable".** The audio engine couldn't start. Make sure FFmpeg and libmpv are installed. On Windows, make sure the MSYS2 `ucrt64\bin` folder is on `PATH`. Only one copy of the app can use the library at a time, so close any other copies.
 
+**"Another backend is using this data directory" with no other window open.** An engine from an earlier session is still running in the background. Older builds could leave one behind if the app was killed or crashed; the engine now quits with its window. Stop it, then click **Try again**:
+
+```sh
+pkill -f localmusic-backend        # Linux
+```
+
+```powershell
+Stop-Process -Name localmusic-backend*   # Windows
+```
+
 **`npm run desktop:build` says it can't replace the backend.** Close Local Music and try again. Windows locks programs that are running.
 
 **A Spotify match is the wrong song.** Before downloading, click the match to see alternatives or to search YouTube with your own words. If it's already downloaded, remove the track and import it again.
@@ -233,6 +254,7 @@ npm install
 npm start          # builds the engine and runs the app with live reload
 npm test           # interface tests (Chromium, real engine, no network)
 npm run check      # type checks
+npm run screenshots  # retakes the README screenshots (Linux)
 ```
 
 `npm start` builds the C++ engine first, so it needs everything from the build requirements above. To run the engine's own tests:
