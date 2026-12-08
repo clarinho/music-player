@@ -102,6 +102,20 @@ with tempfile.TemporaryDirectory(prefix="localmusic protocol ") as directory:
         assert process.returncode == 0
         stream.close()
         s.close()
+        # --exit-with-stdin: when the launching process goes away (its end of the pipe closes),
+        # the engine shuts down and frees the data directory instead of lingering as an orphan.
+        process = subprocess.Popen([executable, "--data-dir", directory, "--silent-output", "--exit-with-stdin"],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        assert json.loads(process.stdout.readline())["event"] == "ready"
+        process.stdin.close()
+        process.wait(timeout=10)
+        assert process.returncode == 0, process.returncode
+        process, ready = start(executable, directory)   # the lock was released
+        s, stream = connect(ready)
+        rpc(s,stream,ready,"system.shutdown")
+        process.wait(timeout=10)
+        stream.close()
+        s.close()
     finally:
         if process.poll() is None:
             process.kill()

@@ -14,6 +14,8 @@ fn failure(code: &str, message: impl Into<String>) -> Value { json!({"code": cod
 struct Session {
     writer: Mutex<OwnedWriteHalf>, pending: Mutex<Pending>, next: AtomicU64,
     child: Mutex<Child>, alive: AtomicBool, data_directory: Mutex<PathBuf>,
+    // Held open for the session: when this process dies the pipe closes and the engine exits.
+    _lifeline: Option<tokio::process::ChildStdin>,
 }
 #[derive(Default)]
 struct Backend { session: Mutex<Option<Arc<Session>>> }
@@ -48,12 +50,13 @@ impl Session {
     async fn start(app: tauri::AppHandle) -> Result<Arc<Self>, String> {
         let path = executable()?;
         let mut command = Command::new(&path);
-        command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).kill_on_drop(true);
+        command.arg("--exit-with-stdin").stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).kill_on_drop(true);
         if let Some(directory) = std::env::var_os("LOCALMUSIC_DATA_DIR") { command.arg("--data-dir").arg(directory); }
         if std::env::var_os("LOCALMUSIC_SILENT_OUTPUT").is_some() { command.arg("--silent-output"); }
         #[cfg(windows)]
         command.creation_flags(0x08000000); // No terminal window for the sidecar.
         let mut child = command.spawn().map_err(|e| format!("Could not start the music engine at {}: {e}", path.display()))?;
+        let lifeline = child.stdin.take();
         let mut stdout = BufReader::new(child.stdout.take().ok_or("Missing backend stdout")?).lines();
         let diagnostics = Arc::new(Mutex::new(String::new()));
         let errors = diagnostics.clone();
@@ -82,7 +85,7 @@ impl Session {
             .map_err(|e|e.to_string())?.ok_or("Engine disconnected during authentication")?).map_err(|e|e.to_string())?;
         if auth.get("error").is_some() { return Err("Music engine authentication failed".into()); }
         let session = Arc::new(Self { writer: Mutex::new(writer), pending: Mutex::new(HashMap::new()), next: AtomicU64::new(1),
-            child: Mutex::new(child), alive: AtomicBool::new(true), data_directory: Mutex::new(PathBuf::new()) });
+            child: Mutex::new(child), alive: AtomicBool::new(true), data_directory: Mutex::new(PathBuf::new()), _lifeline: lifeline });
         let current = session.clone();
         tauri::async_runtime::spawn(async move {
             while let Ok(Some(line)) = reader.next_line().await {
