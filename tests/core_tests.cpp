@@ -392,6 +392,27 @@ private slots:
         QFile result(path); QVERIFY(result.open(QIODevice::ReadOnly)); QCOMPARE(result.read(8),QByteArray::fromHex("89504e470d0a1a0a"));
         QCOMPARE(jobs.call("library.artwork",{{"id",row["id"]}}).toObject()["state"].toString(),QString("completed"));
     }
+    void sourceArtwork() {
+        // An import without embedded art shows its source's cover, cropped square and cached.
+        QTemporaryDir dir, media; auto audio = media.filePath("import.wav"); wav(audio);
+        auto picture = media.filePath("thumbnail.ppm"); QFile image(picture); QVERIFY(image.open(QIODevice::WriteOnly));
+        image.write("P6\n32 18\n255\n"); image.write(QByteArray(32*18*3,char(90))); image.close();
+        Library library(dir.path()); Jobs jobs(library);
+        auto plain = library.upsert({{"path",audio},{"title","No cover"},{"duration",2.0}});
+        QVERIFY_EXCEPTION_THROWN(jobs.call("library.artwork",{{"id",plain}}),Error);
+        auto id = library.upsert({{"path",audio},{"title","Imported"},{"duration",2.0},{"artworkUrl",QUrl::fromLocalFile(picture).toString()}});
+        QVERIFY_EXCEPTION_THROWN(jobs.call("library.artwork",{{"id",id}}),Error);   // only https outside tests
+        qputenv("LOCALMUSIC_TEST_ARTWORK_FILES","1");
+        auto artwork = jobs.call("library.artwork",{{"id",id}}).toObject(); QJsonValue artworkId = artwork["id"];
+        QTRY_COMPARE_WITH_TIMEOUT(jobs.call("jobs.get",{{"id",artworkId}}).toObject()["state"].toString(),QString("completed"),10000);
+        QFile result(jobs.call("jobs.get",{{"id",artworkId}}).toObject()["path"].toString()); QVERIFY(result.open(QIODevice::ReadOnly));
+        auto png = result.readAll(); QCOMPARE(png.left(8),QByteArray::fromHex("89504e470d0a1a0a"));
+        auto size = [&png](int at) { return qFromBigEndian<quint32>(png.constData()+at); };
+        QCOMPARE(size(16),quint32(18)); QCOMPARE(size(20),quint32(18));   // IHDR width and height
+        QCOMPARE(QDir(dir.filePath("artwork")).entryList(QDir::Files).size(),1);   // no leftover downloads
+        QCOMPARE(jobs.call("library.artwork",{{"id",id}}).toObject()["state"].toString(),QString("completed"));   // cached
+        qunsetenv("LOCALMUSIC_TEST_ARTWORK_FILES");
+    }
 };
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);

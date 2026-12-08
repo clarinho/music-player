@@ -38,7 +38,7 @@ Events have shape `{"event":"NAME","data":{...}}`. Names: `player.changed`, `pla
 | `library.remove` | `id` | `true`; removes library/playlist/queue references, never the audio file |
 | `library.albums` | none | Album/artist groups with counts and duration |
 | `library.artists` | none | Artist groups with track counts |
-| `library.artwork` | `id` | Background job; completed `path` points to a cached PNG |
+| `library.artwork` | `id` | Background job; completed `path` points to a cached PNG. Embedded art is used when present; otherwise the track's https `metadata.artworkUrl` (an import's source cover) is downloaded once, cropped square and cached. `not_found` if the track has neither |
 
 `library.list` defaults to 100 items, offset 0, title order, hiding missing files. Maximum page size is 500. `sort` accepts `title`, `artist`, `album`, `recent`, `played`. Search treats `%` and `_` literally. SQLite's built-in case-insensitive comparison covers ASCII; full Unicode transliteration/fuzzy search is not implemented. Albums are grouped by album title and track artist.
 

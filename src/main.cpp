@@ -1,6 +1,21 @@
 #include "service.h"
 #include <iostream>
+#include <mutex>
 #include <thread>
+#ifdef _WIN32
+#include <io.h>
+#define readInput(buffer, size) _read(0, buffer, size)
+#else
+#include <unistd.h>
+#define readInput(buffer, size) ::read(0, buffer, size)
+#endif
+
+namespace {
+// Watches standard input for --exit-with-stdin. It reads the raw descriptor, not std::cin:
+// a thread blocked inside stdio holds the stdin lock, and exit() would wait on it forever.
+std::mutex watcherMutex;
+QCoreApplication *watcherTarget = nullptr;
+}
 
 int main(int argc, char **argv) {
     QCoreApplication app(argc,argv); app.setApplicationName("LocalMusic"); app.setOrganizationName("LocalMusic"); app.setApplicationVersion("0.1.0");
@@ -23,12 +38,16 @@ int main(int argc, char **argv) {
         if (parser.isSet("exit-with-stdin")) {
             // The desktop host keeps a pipe to our stdin. If it is killed or crashes, the OS closes the
             // pipe and we shut down instead of holding the library lock as an orphan.
-            std::thread([&app, &service] {
+            { std::lock_guard guard(watcherMutex); watcherTarget = &app; }
+            std::thread([&service] {
                 char buffer[256];
-                while (std::cin.read(buffer, sizeof buffer) || std::cin.gcount() > 0) {}
-                QMetaObject::invokeMethod(&app, [&service] { service.call("system.shutdown", {}); }, Qt::QueuedConnection);
+                while (readInput(buffer, sizeof buffer) > 0) {}
+                std::lock_guard guard(watcherMutex);   // the app is not torn down while we post
+                if (watcherTarget) QMetaObject::invokeMethod(watcherTarget, [&service] { service.call("system.shutdown", {}); }, Qt::QueuedConnection);
             }).detach();
         }
-        return app.exec();
+        auto code = app.exec();
+        { std::lock_guard guard(watcherMutex); watcherTarget = nullptr; }
+        return code;
     } catch (const std::exception &e) { std::cerr << e.what() << std::endl; return 1; }
 }

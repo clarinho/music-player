@@ -554,25 +554,54 @@ QJsonValue Jobs::call(const QString &method, const QJsonObject &p) {
         try { scan(job); } catch (const Error &e) { fail(job,e.code,e.what()); } return job->data;
     }
     if (method == "library.artwork") {
+        // Embedded artwork is preferred. Imports usually have none, so their source's cover
+        // (YouTube/SoundCloud thumbnail, Spotify or Apple cover) is downloaded once and cached.
         auto id = requiredId(p); auto row = library_.track(id); auto metadata = row["metadata"].toObject();
-        require(metadata["hasEmbeddedArtwork"].toBool(),"This track has no embedded artwork","not_found");
-        toolPath("ffmpeg"); auto path = canonicalFile(row["path"].toString());
+        bool embedded = metadata["hasEmbeddedArtwork"].toBool();
+        QUrl remote(metadata["artworkUrl"].toString());
+        bool testFile = remote.isLocalFile() && qEnvironmentVariableIsSet("LOCALMUSIC_TEST_ARTWORK_FILES");
+        require(embedded || (remote.scheme() == "https" && !remote.host().isEmpty()) || testFile,"This track has no artwork","not_found");
+        toolPath("ffmpeg");
         auto cache = QDir(library_.directory()).filePath("artwork"); require(QDir().mkpath(cache),"Cannot create artwork cache","storage_error");
-        auto destination = QDir(cache).filePath(QString::number(id)+"-"+QString::number(QFileInfo(path).lastModified().toMSecsSinceEpoch())+".png");
+        QString path, name;
+        if (embedded) { path = canonicalFile(row["path"].toString()); name = QString::number(QFileInfo(path).lastModified().toMSecsSinceEpoch()); }
+        else name = "r" + QString::fromLatin1(QCryptographicHash::hash(remote.toEncoded(),QCryptographicHash::Sha1).toHex().left(16));
+        auto destination = QDir(cache).filePath(QString::number(id)+"-"+name+".png");
         auto job = create("artwork",{{"trackId",id}});
         if (QFileInfo::exists(destination)) { job->data["path"] = destination; update(job,"completed"); return job->data; }
-        update(job,"extracting");
+        update(job,embedded ? "extracting" : "downloading");
         auto temp = destination + "." + job->data["id"].toString() + ".png";
+        auto finish = [this,job,destination,temp](QByteArray) {
+            require(QFileInfo(temp).size() > 0,"No artwork was extracted","invalid_media");
+            if (QFileInfo::exists(destination)) QFile::remove(temp);
+            else require(QFile::rename(temp,destination),"Cannot finalize artwork cache","storage_error");
+            job->data["path"] = destination; update(job,"completed");
+        };
         try {
-            auto stream = metadata["artworkStreamIndex"].toInt(-1);
-            require(stream >= 0,"Artwork stream index is missing; rescan this file","invalid_media");
-            run(job,"ffmpeg",{"-nostdin","-v","error","-protocol_whitelist","file,pipe","-i",path,"-map","0:"+QString::number(stream),"-frames:v","1","-update","1","-y",temp},30000,
-                [this,job,destination,temp](QByteArray) {
-                    require(QFileInfo(temp).size() > 0,"No artwork was extracted","invalid_media");
-                    if (QFileInfo::exists(destination)) QFile::remove(temp);
-                    else require(QFile::rename(temp,destination),"Cannot finalize artwork cache","storage_error");
-                    job->data["path"] = destination; update(job,"completed");
-                });
+            if (embedded) {
+                auto stream = metadata["artworkStreamIndex"].toInt(-1);
+                require(stream >= 0,"Artwork stream index is missing; rescan this file","invalid_media");
+                run(job,"ffmpeg",{"-nostdin","-v","error","-protocol_whitelist","file,pipe","-i",path,"-map","0:"+QString::number(stream),"-frames:v","1","-update","1","-y",temp},30000,finish);
+            } else {
+                // Covers are shown square. YouTube's 4:3 sizes (hqdefault, sddefault) letterbox a 16:9
+                // frame, so they are cropped to the middle of the picture rather than of the bars.
+                static const QRegularExpression letterboxed("/(hq|sd)default\\.|/0\\.jpg$");
+                bool bars = remote.host().endsWith("ytimg.com") && letterboxed.match(remote.path()).hasMatch();
+                auto side = bars ? QString("ih*3/4") : QString("min(iw,ih)");
+                auto filter = "crop='" + side + "':'" + side + "',scale='min(640,iw)':-2";
+                auto downloaded = temp + ".img";
+                auto convert = [this,job,downloaded,temp,filter,finish](QByteArray bytes) {
+                    require(!bytes.isEmpty(),"The cover image is empty","invalid_media");
+                    QFile file(downloaded);
+                    require(file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size(),"Cannot write artwork cache","storage_error");
+                    file.close();
+                    run(job,"ffmpeg",{"-nostdin","-v","error","-protocol_whitelist","file","-i",downloaded,"-vf",filter,"-frames:v","1","-update","1","-y",temp},30000,
+                        [downloaded,finish](QByteArray out) { QFile::remove(downloaded); finish(out); },
+                        [this,job,downloaded](const Error &e) { QFile::remove(downloaded); fail(job,e.code,e.what()); });
+                };
+                if (testFile) { QFile file(remote.toLocalFile()); require(file.open(QIODevice::ReadOnly),"Cannot read artwork","not_found"); convert(file.readAll()); }
+                else get(job,remote,convert);
+            }
         } catch (const Error &e) { fail(job,e.code,e.what()); }
         return job->data;
     }
